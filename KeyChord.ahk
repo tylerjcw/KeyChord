@@ -931,12 +931,17 @@ class KeyChord
     }
 
     /**
-     * Finds all actions with true conditions for a given key.
+     * Finds all actions with true conditions for a given key. Wildcards and ranges in action keys are matched.
      *
      * @param {String} key The key to search for.
      * @returns {KeyChord} The matching actions.
     **/
-    FindTrue(key) => this.Transform((action) => ((action.Key == key) or (action.Key == RegExReplace(key, "(<|>)*", ""))) and action.IsTrue(), True)
+    FindTrue(key)
+    {
+        unsidedKey := RegExReplace(key, "(<|>)*", "")
+
+        return this.Transform((action) => (KeyChord.MatchKey(action.Key, key) or KeyChord.MatchKey(action.Key, unsidedKey)) and action.IsTrue(), True)
+    }
 
     /**
      * Finds the first action with a true condition for a given key.
@@ -1030,19 +1035,18 @@ class KeyChord
             input := RegExReplace(input, "^([!^+#<>]*)(.*)", "$2")
         }
 
-        ; Escape special regex characters except * and ?
-        pattern := RegExReplace(pattern, "([\\.\^$+\[\]\(\)\{\}|])", "\$1")
-
         ; Look for * and ? wildcard characters
         if (InStr(pattern, "*") or InStr(pattern, "?"))
         {
+            ; Escape special regex characters except * and ?
+            pattern := RegExReplace(pattern, "([\\.\^$+\[\]\(\)\{\}|])", "\$1")
             pattern := StrReplace(pattern, "*", ".*")
             pattern := StrReplace(pattern, "?", ".")
             return MatchModifiers(patternModifiers, inputModifiers) and RegExMatch(input, "^" . pattern . "$")
         }
 
-        ; Look for range characters
-        if (InStr(pattern, "-"))
+        ; Look for range characters, a range only matches single character keys (not "Escape" or "F5")
+        if (InStr(pattern, "-") and StrLen(input) == 1)
         {
             parts := StrSplit(pattern, "-")
             if (parts.Length == 2)
